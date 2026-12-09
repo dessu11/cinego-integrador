@@ -1,0 +1,234 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output = "../generated/prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── ENUMS ─────────────
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum SeatType {
+  STANDARD
+  VIP
+  ACCESSIBLE
+}
+
+enum OrderStatus {
+  PENDING   // asientos retenidos, esperando pago
+  PAID
+  CANCELLED
+  EXPIRED   // se acabó el tiempo sin pagar
+}
+
+enum PaymentStatus {
+  APPROVED
+  REJECTED
+}
+
+enum TicketStatus {
+  RESERVED  // retenido mientras la orden está PENDING
+  VALID     // pagado, tiene QR
+  USED      // ya se escaneó en la entrada
+}
+
+enum ProductCategory {
+  COMBO
+  SNACK
+  DRINK
+}
+
+// ───────────── USUARIOS ─────────────
+
+model User {
+  id            Int      @id @default(autoincrement())
+  name          String
+  email         String   @unique
+  passwordHash  String
+  role          UserRole @default(USER)
+  createdAt     DateTime @default(now())
+
+  orders        Order[]
+  devices       DeviceToken[]
+  notifications Notification[]
+}
+
+// ───────────── CARTELERA ─────────────
+
+model Genre {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  movies Movie[]
+}
+
+model Movie {
+  id          Int      @id @default(autoincrement())
+  title       String
+  synopsis    String
+  durationMin Int
+  rating      String   // clasificación: "TP", "+12", "+15", "+18"
+  posterUrl   String
+  trailerUrl  String?
+  releaseDate DateTime
+  featured    Boolean  @default(false)
+  active      Boolean  @default(true) // false = fuera de cartelera
+  createdAt   DateTime @default(now())
+
+  genres      Genre[]
+  showtimes   Showtime[]
+
+  @@index([active])
+}
+
+// ───────────── SALAS Y SILLAS ─────────────
+
+model Theater {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique // "Sala 1", "Sala VIP"
+  seats     Seat[]
+  showtimes Showtime[]
+}
+
+model Seat {
+  id        Int      @id @default(autoincrement())
+  theaterId Int
+  row       String   // "A", "B", "C"...
+  number    Int      // 1, 2, 3...
+  type      SeatType @default(STANDARD)
+
+  theater   Theater  @relation(fields: [theaterId], references: [id], onDelete: Cascade)
+  tickets   Ticket[]
+
+  @@unique([theaterId, row, number])
+}
+
+// ───────────── FUNCIONES ─────────────
+
+model Showtime {
+  id           Int      @id @default(autoincrement())
+  movieId      Int
+  theaterId    Int
+  startsAt     DateTime
+  basePriceCop Int
+  createdAt    DateTime @default(now())
+
+  movie        Movie    @relation(fields: [movieId], references: [id])
+  theater      Theater  @relation(fields: [theaterId], references: [id])
+  tickets      Ticket[]
+
+  @@index([movieId])
+  @@index([startsAt])
+}
+
+// ───────────── CONFITERÍA ─────────────
+
+model Product {
+  id          Int             @id @default(autoincrement())
+  name        String
+  description String?
+  priceCop    Int
+  imageUrl    String?
+  category    ProductCategory
+  active      Boolean         @default(true)
+
+  orderItems  OrderProduct[]
+}
+
+// ───────────── COMPRAS ─────────────
+
+model Order {
+  id         Int         @id @default(autoincrement())
+  userId     Int
+  status     OrderStatus @default(PENDING)
+  totalCop   Int
+  expiresAt  DateTime    // createdAt + 5 min; si pasa y sigue PENDING => EXPIRED
+  createdAt  DateTime    @default(now())
+
+  user       User           @relation(fields: [userId], references: [id])
+  tickets    Ticket[]
+  products   OrderProduct[]
+  payment    Payment?
+
+  @@index([userId])
+  @@index([status, expiresAt])
+}
+
+// Un Ticket = una silla en una función.
+// Mientras la orden está PENDING funciona como la "retención" de la silla.
+// El @@unique impide que dos personas tengan la misma silla en la misma función.
+model Ticket {
+  id         Int          @id @default(autoincrement())
+  orderId    Int
+  showtimeId Int
+  seatId     Int
+  priceCop   Int          // precio al momento de la compra
+  status     TicketStatus @default(RESERVED)
+  qrCode     String?      @unique // se genera al aprobarse el pago
+  createdAt  DateTime     @default(now())
+
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  showtime   Showtime     @relation(fields: [showtimeId], references: [id])
+  seat       Seat         @relation(fields: [seatId], references: [id])
+
+  @@unique([showtimeId, seatId])
+  @@index([orderId])
+}
+
+model OrderProduct {
+  id           Int     @id @default(autoincrement())
+  orderId      Int
+  productId    Int
+  quantity     Int
+  unitPriceCop Int
+
+  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product      Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
+
+model Payment {
+  id        Int           @id @default(autoincrement())
+  orderId   Int           @unique
+  method    String
+  status    PaymentStatus
+  reference String        @unique
+  createdAt DateTime      @default(now())
+
+  order     Order         @relation(fields: [orderId], references: [id])
+}
+
+// ───────────── NOTIFICACIONES ─────────────
+
+model DeviceToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  token     String   @unique
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  title     String
+  body      String
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id])
+}

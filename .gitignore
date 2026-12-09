@@ -1,0 +1,23 @@
+# Credenciales: no subir jamás a GitHub
+.env
+**/.env
+!.env.example
+
+# Dependencias / compilaciones
+**/node_modules/
+**/dist/
+**/build/
+**/.dart_tool/
+**/.flutter-plugins*
+**/coverage/
+**/generated/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Credenciales de Firebase
+**/*service-account*.json
+**/*firebase-adminsdk*.json
