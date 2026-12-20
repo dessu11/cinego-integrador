@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { PrismaClient, ProductCategory, SeatType } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -228,7 +229,13 @@ async function main() {
       create: product,
     });
   }
-
+  // Usuario de prueba (credenciales ficticias, van en el README)
+  const passwordHash = await bcrypt.hash('Demo1234', 10);
+  await prisma.user.upsert({
+    where: { email: 'demo@cinego.com' },
+    update: {},
+    create: { name: 'Usuario Demo', email: 'demo@cinego.com', passwordHash },
+  });
   console.log(
     `Datos de prueba CineGo: ${movies.length} películas, 2 salas, ` +
       `${sala1Seats.length + vipSeats.length} sillas, ${showtimes.length} funciones, ` +
