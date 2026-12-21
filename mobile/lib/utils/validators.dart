@@ -17,4 +17,13 @@ class Validators {
     if (value.length < 6) return 'Mínimo 6 caracteres';
     return null;
   }
+
+  static String? cardNumber(String? value) {
+    final digits = (value ?? '').replaceAll(' ', '');
+    if (digits.isEmpty) return 'Ingresa el número de tarjeta';
+    if (!RegExp(r'^\d{13,19}$').hasMatch(digits)) {
+      return 'Debe tener entre 13 y 19 dígitos';
+    }
+    return null;
+  }
 }

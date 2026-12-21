@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'providers/auth_provider.dart';
 import 'providers/movies_provider.dart';
+import 'providers/orders_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/movies_screen.dart';
 import 'services/api_service.dart';
@@ -24,6 +25,9 @@ class CineGoApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<MoviesProvider>(
           create: (ctx) => MoviesProvider(ctx.read<ApiService>()),
+        ),
+        ChangeNotifierProvider<OrdersProvider>(
+          create: (ctx) => OrdersProvider(ctx.read<ApiService>()),
         ),
       ],
       child: MaterialApp(

@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../models/movie.dart';
+import '../models/order.dart';
+import '../models/seat.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -61,6 +63,8 @@ class ApiService {
     return 'Ocurrió un error inesperado';
   }
 
+  // ───── Auth ─────
+
   Future<Map<String, dynamic>> login(String email, String password) async {
     final data = await _send(() => http.post(
           Uri.parse('$baseUrl/auth/login'),
@@ -90,12 +94,67 @@ class ApiService {
     return data as Map<String, dynamic>;
   }
 
+  // ───── Cartelera y sillas ─────
+
   Future<List<Movie>> getMovies() async {
     final data = await _send(
       () => http.get(Uri.parse('$baseUrl/movies'), headers: _headers),
     );
     return (data as List)
         .map((item) => Movie.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<ShowtimeSeats> getShowtimeSeats(int showtimeId) async {
+    final data = await _send(
+      () => http.get(
+        Uri.parse('$baseUrl/showtimes/$showtimeId/seats'),
+        headers: _headers,
+      ),
+    );
+    return ShowtimeSeats.fromJson(data as Map<String, dynamic>);
+  }
+
+  // ───── Órdenes ─────
+
+  Future<Order> createOrder(int showtimeId, List<int> seatIds) async {
+    final data = await _send(() => http.post(
+          Uri.parse('$baseUrl/orders'),
+          headers: _headers,
+          body: jsonEncode({'showtimeId': showtimeId, 'seatIds': seatIds}),
+        ));
+    return Order.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<Order> payOrder(
+    int orderId,
+    String method, {
+    String? cardNumber,
+  }) async {
+    final data = await _send(() => http.post(
+          Uri.parse('$baseUrl/orders/$orderId/pay'),
+          headers: _headers,
+          body: jsonEncode({
+            'method': method,
+            'cardNumber': ?cardNumber,
+          }),
+        ));
+    return Order.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> cancelOrder(int orderId) async {
+    await _send(() => http.post(
+          Uri.parse('$baseUrl/orders/$orderId/cancel'),
+          headers: _headers,
+        ));
+  }
+
+  Future<List<Order>> getMyOrders() async {
+    final data = await _send(
+      () => http.get(Uri.parse('$baseUrl/orders/me'), headers: _headers),
+    );
+    return (data as List)
+        .map((item) => Order.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 }
