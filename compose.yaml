@@ -27,6 +27,7 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://cinego:${DB_PASSWORD}@db:5432/cinego
       PORT: 3000
+      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "3000:3000"
     depends_on:
